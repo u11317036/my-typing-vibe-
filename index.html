@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>萌萌打地鼠 - 30秒挑戰</title>
+    <style>
+        :root {
+            --mint-green: #e9f5db;
+            --mint-dark: #718355;
+            --coffee-brown: #8d6e63;
+            --soil-brown: #5d4037;
+            --mole-color: #a1887f;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--mint-green);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', "Microsoft JhengHei", sans-serif;
+            overflow: hidden;
+        }
+
+        .game-wrapper {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.05);
+            border: 5px solid var(--mint-dark);
+        }
+
+        h1 { color: var(--mint-dark); margin-top: 0; }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--coffee-brown);
+        }
+
+        /* 遊戲網格 */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-gap: 20px;
+            background-color: #cfe1b9;
+            padding: 20px;
+            border-radius: 20px;
+        }
+
+        .hole {
+            width: 100px;
+            height: 100px;
+            background: var(--soil-brown);
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 10px 10px rgba(0,0,0,0.3);
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="%238d6e63" d="M18 10h-2V6c0-2.21-1.79-4-4-4S8 3.79 8 6v4H6c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8c0-1.1-.9-2-2-2zm-6 10c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3-10H9V6c0-1.66 1.34-3 3-3s3 1.34 3 3v4z"/></svg>'), auto;
+        }
+
+        /* 地鼠本鼠 */
+        .mole {
+            width: 80%;
+            height: 80%;
+            background: var(--mole-color);
+            position: absolute;
+            left: 10%;
+            top: 100%; /* 初始在洞下 */
+            border-radius: 50% 50% 20% 20%;
+            transition: top 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid #5d4037;
+        }
+
+        .mole::before { /* 眼睛 */
+            content: "•  •";
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .mole::after { /* 鼻子 */
+            content: "v";
+            margin-top: -5px;
+        }
+
+        .mole.up { top: 15%; }
+
+        /* 按鈕與遮罩 */
+        #start-btn {
+            margin-top: 25px;
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            background: var(--coffee-brown);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        #start-btn:hover { background: var(--soil-brown); transform: translateY(-2px); }
+        #start-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        .score-pop {
+            position: absolute;
+            color: var(--mint-dark);
+            font-weight: bold;
+            animation: popUp 0.5s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes popUp {
+            from { transform: translateY(0); opacity: 1; }
+            to { transform: translateY(-50px); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-wrapper">
+    <h1>萌萌打地鼠</h1>
+    <div class="stats">
+        <div>分數: <span id="score">0</span></div>
+        <div>剩餘時間: <span id="time">30</span>s</div>
+    </div>
+
+    <div class="grid">
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+        <div class="hole"><div class="mole"></div></div>
+    </div>
+
+    <button id="start-btn" onclick="startGame()">開始挑戰</button>
+</div>
+
+<script>
+    const holes = document.querySelectorAll('.hole');
+    const moles = document.querySelectorAll('.mole');
+    const scoreBoard = document.querySelector('#score');
+    const timeBoard = document.querySelector('#time');
+    const startBtn = document.querySelector('#start-btn');
+
+    let lastHole;
+    let timeUp = false;
+    let score = 0;
+    let countdown;
+
+    function randomTime(min, max) {
+        return Math.round(Math.random() * (max - min) + min);
+    }
+
+    function randomHole(holes) {
+        const idx = Math.floor(Math.random() * holes.length);
+        const hole = holes[idx];
+        if (hole === lastHole) return randomHole(holes);
+        lastHole = hole;
+        return hole;
+    }
+
+    function peep() {
+        const time = randomTime(600, 1200); // 地鼠停留時間
+        const hole = randomHole(holes);
+        const mole = hole.querySelector('.mole');
+        
+        mole.classList.add('up');
+
+        setTimeout(() => {
+            mole.classList.remove('up');
+            if (!timeUp) peep();
+        }, time);
+    }
+
+    function startGame() {
+        score = 0;
+        scoreBoard.textContent = 0;
+        timeUp = false;
+        startBtn.disabled = true;
+        
+        let timeLeft = 30;
+        timeBoard.textContent = timeLeft;
+
+        peep();
+
+        countdown = setInterval(() => {
+            timeLeft--;
+            timeBoard.textContent = timeLeft;
+            if (timeLeft <= 0) {
+                clearInterval(countdown);
+                timeUp = true;
+                startBtn.disabled = false;
+                alert('時間到！你的最終分數是: ' + score);
+            }
+        }, 1000);
+    }
+
+    function bonk(e) {
+        if (!e.isTrusted) return; // 防止作弊（腳本點擊）
+        if (!this.classList.contains('up')) return;
+        
+        score++;
+        this.classList.remove('up');
+        scoreBoard.textContent = score;
+
+        // 加分小特效
+        const pop = document.createElement('span');
+        pop.className = 'score-pop';
+        pop.textContent = '+1';
+        pop.style.left = e.pageX + 'px';
+        pop.style.top = e.pageY + 'px';
+        document.body.appendChild(pop);
+        setTimeout(() => pop.remove(), 500);
+    }
+
+    moles.forEach(mole => mole.addEventListener('click', bonk));
+</script>
+
+</body>
+</html>
